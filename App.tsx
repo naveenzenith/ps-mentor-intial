@@ -5,6 +5,7 @@ import { Loader } from './components/Loader';
 import { AnalysisDisplay } from './components/AnalysisDisplay';
 import { VideoPreview } from './components/VideoPreview';
 import { HistoryModal } from './components/HistoryModal';
+import { InfographicsModal } from './components/InfographicsModal';
 import { extractFramesFromVideo } from './utils/videoHelper';
 import { identifyGame, analyzeGameplay } from './services/geminiService';
 import type { AnalysisResult, AnalysisHistoryItem } from './types';
@@ -17,8 +18,10 @@ const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoSrc, setVideoSrc] = useState<string>('');
+  const [processingProgress, setProcessingProgress] = useState<number | null>(null);
   const [history, setHistory] = useState<AnalysisHistoryItem[]>([]);
   const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
+  const [isInfographicsOpen, setIsInfographicsOpen] = useState<boolean>(false);
 
   useEffect(() => {
     try {
@@ -45,12 +48,47 @@ const App: React.FC = () => {
   };
 
   const handleFileUpload = (file: File) => {
+    setAnalysis(null);
+    setGameName('');
     setError(null);
+    setProgressMessage('');
+    setProcessingProgress(null);
     setVideoFile(file);
     if (videoSrc) {
-      URL.revokeObjectURL(videoSrc);
+        URL.revokeObjectURL(videoSrc);
     }
-    setVideoSrc(URL.createObjectURL(file));
+    setVideoSrc('');
+
+    setIsLoading(true);
+    setProgressMessage('Preparing video preview...');
+
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    const tempUrl = URL.createObjectURL(file);
+    video.src = tempUrl;
+
+    video.onloadedmetadata = () => {
+        URL.revokeObjectURL(tempUrl);
+        const duration = video.duration;
+        const MAX_DURATION = 300; // 5 mins
+        let finalSrc = URL.createObjectURL(file);
+
+        if (duration > MAX_DURATION) {
+            const startTime = duration - MAX_DURATION;
+            finalSrc += `#t=${startTime}`;
+        }
+
+        setVideoSrc(finalSrc);
+        setIsLoading(false);
+        setProgressMessage('');
+    };
+
+    video.onerror = () => {
+        URL.revokeObjectURL(tempUrl);
+        setError('Could not read video metadata. The file might be corrupt or an unsupported format.');
+        setIsLoading(false);
+        setProgressMessage('');
+    };
   };
 
   const handleAnalysis = useCallback(async (file: File) => {
@@ -58,14 +96,16 @@ const App: React.FC = () => {
     setError(null);
     setAnalysis(null);
     setGameName('');
+    setProcessingProgress(0);
 
     try {
       setProgressMessage('Extracting frames from video...');
-      const frames = await extractFramesFromVideo(file, 8);
+      const frames = await extractFramesFromVideo(file, 8, (p) => setProcessingProgress(p));
       if (frames.length === 0) {
         throw new Error('Could not extract frames from the video. The file might be corrupted or in an unsupported format.');
       }
-
+      
+      setProcessingProgress(null);
       setProgressMessage('Identifying your game...');
       let identifiedGame = await identifyGame(frames[1]);
       if (identifiedGame.toLowerCase() === 'unknown') {
@@ -85,6 +125,7 @@ const App: React.FC = () => {
     } finally {
       setIsLoading(false);
       setProgressMessage('');
+      setProcessingProgress(null);
     }
   }, [history]);
   
@@ -99,6 +140,7 @@ const App: React.FC = () => {
         URL.revokeObjectURL(videoSrc);
     }
     setVideoSrc('');
+    setProcessingProgress(null);
   };
   
   const handleViewHistoryItem = (item: AnalysisHistoryItem) => {
@@ -106,6 +148,8 @@ const App: React.FC = () => {
       strengths: item.strengths,
       improvements: item.improvements,
       tips: item.tips,
+      skillRatings: item.skillRatings,
+      gameplaySummary: item.gameplaySummary,
     });
     setGameName(item.gameName);
     setVideoSrc(''); // No video for historical items
@@ -121,7 +165,7 @@ const App: React.FC = () => {
 
   const renderContent = () => {
     if (isLoading) {
-      return <Loader message={progressMessage} />;
+      return <Loader message={progressMessage} progress={processingProgress} />;
     }
     if (error) {
       return (
@@ -140,7 +184,7 @@ const App: React.FC = () => {
     if (analysis) {
       return <AnalysisDisplay analysis={analysis} gameName={gameName} onReset={handleReset} videoSrc={videoSrc} />;
     }
-    if (videoFile) {
+    if (videoFile && videoSrc) {
       return <VideoPreview videoSrc={videoSrc} onAnalyze={() => handleAnalysis(videoFile)} onCancel={handleReset} />;
     }
     return <FileUpload onFileUpload={handleFileUpload} />;
@@ -148,7 +192,11 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-900 flex flex-col items-center p-4 sm:p-6 lg:p-8">
-      <Header onHistoryClick={() => setIsHistoryOpen(true)} />
+      <Header 
+        onHistoryClick={() => setIsHistoryOpen(true)}
+        onInfographicsClick={() => setIsInfographicsOpen(true)}
+        hasHistory={history.length > 1}
+      />
       <main className="w-full max-w-7xl flex-grow flex items-center justify-center">
         {renderContent()}
       </main>
@@ -158,6 +206,11 @@ const App: React.FC = () => {
         history={history}
         onView={handleViewHistoryItem}
         onClear={handleClearHistory}
+      />
+      <InfographicsModal
+        isOpen={isInfographicsOpen}
+        onClose={() => setIsInfographicsOpen(false)}
+        history={history}
       />
     </div>
   );

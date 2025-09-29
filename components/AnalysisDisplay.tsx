@@ -3,6 +3,8 @@ import type { AnalysisResult } from '../types';
 import { SparklesIcon } from './icons/SparklesIcon';
 import { UpTrendIcon } from './icons/UpTrendIcon';
 import { BulbIcon } from './icons/BulbIcon';
+import { RadarChartIcon } from './icons/RadarChartIcon';
+import { RadarChart } from './RadarChart';
 
 interface AnalysisDisplayProps {
   analysis: AnalysisResult;
@@ -39,14 +41,43 @@ const AnalysisCard: React.FC<AnalysisCardProps> = ({ title, items, icon, colorCl
     </div>
 );
 
+const SkillBreakdownCard: React.FC<{ ratings: { [key: string]: number } }> = ({ ratings }) => {
+    const chartData = Object.keys(ratings).map(key => ({
+        axis: key,
+        value: ratings[key] / 10, // Normalize to 0-1 range
+    }));
+    
+    return (
+        <div className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 shadow-lg border border-gray-700/50 h-full">
+            <div className="flex items-center mb-4">
+                <div className="mr-3 p-2 rounded-full bg-purple-500/20 text-purple-400">
+                    <RadarChartIcon />
+                </div>
+                <h3 className="text-xl font-bold text-gray-100">Skill Breakdown</h3>
+            </div>
+            <div className="flex justify-center items-center h-64">
+                {chartData.length > 0 ? (
+                    <RadarChart data={chartData} />
+                ) : (
+                    <p className="text-gray-400">No skill ratings available.</p>
+                )}
+            </div>
+        </div>
+    );
+};
+
 export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({ analysis, gameName, onReset, videoSrc }) => {
   const hasVideo = !!videoSrc;
   
+  const gridTemplate = hasVideo 
+    ? "grid-cols-1 lg:grid-cols-2"
+    : "grid-cols-1 md:grid-cols-2";
+
   return (
     <div className="w-full animate-fade-in">
       <div className="text-center mb-8">
         <h2 className="text-3xl font-bold text-white">Your Analysis for <span className="text-indigo-400">{gameName}</span></h2>
-        <p className="text-gray-400 mt-1">{hasVideo ? "Here's your personalized coaching report." : "Viewing a past analysis from your history."}</p>
+        <p className="text-gray-300 mt-2 max-w-3xl mx-auto italic">"{analysis.gameplaySummary}"</p>
       </div>
 
       <div className={hasVideo ? "grid grid-cols-1 lg:grid-cols-5 gap-8" : ""}>
@@ -62,10 +93,15 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({ analysis, game
               </div>
           </div>
         )}
-        <div className={hasVideo ? "lg:col-span-3 flex flex-col gap-6" : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto"}>
+        <div className={hasVideo ? "lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-6" : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6 max-w-6xl mx-auto"}>
+            <div className="md:col-span-2">
+                <SkillBreakdownCard ratings={analysis.skillRatings} />
+            </div>
             <AnalysisCard title="Strengths" items={analysis.strengths} icon={<SparklesIcon />} colorClass="bg-green-500/20 text-green-400" />
             <AnalysisCard title="Areas for Improvement" items={analysis.improvements} icon={<UpTrendIcon />} colorClass="bg-yellow-500/20 text-yellow-400" />
-            <AnalysisCard title="Actionable Tips" items={analysis.tips} icon={<BulbIcon />} colorClass="bg-blue-500/20 text-blue-400" />
+            <div className="md:col-span-2">
+                <AnalysisCard title="Actionable Tips" items={analysis.tips} icon={<BulbIcon />} colorClass="bg-blue-500/20 text-blue-400" />
+            </div>
         </div>
       </div>
 

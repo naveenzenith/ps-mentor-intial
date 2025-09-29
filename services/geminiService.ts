@@ -1,4 +1,3 @@
-
 import { GoogleGenAI, Type } from "@google/genai";
 import type { AnalysisResult } from '../types';
 import { GAME_SYSTEM_PROMPTS } from '../constants';
@@ -47,6 +46,10 @@ export const analyzeGameplay = async (frames: string[], gameName: string): Promi
   const analysisSchema = {
     type: Type.OBJECT,
     properties: {
+      gameplaySummary: {
+        type: Type.STRING,
+        description: "A brief, one or two-sentence summary of the overall action or situation happening in the gameplay frames."
+      },
       strengths: {
         type: Type.ARRAY,
         items: { type: Type.STRING },
@@ -61,9 +64,20 @@ export const analyzeGameplay = async (frames: string[], gameName: string): Promi
         type: Type.ARRAY,
         items: { type: Type.STRING },
         description: "Provide 3-4 specific, actionable tips for the player."
+      },
+      skillRatings: {
+        type: Type.OBJECT,
+        description: "Rate the player on core skills on a scale of 1 to 10.",
+        properties: {
+          Aim: { type: Type.NUMBER, description: "Player's aiming skill rating from 1 to 10." },
+          Positioning: { type: Type.NUMBER, description: "Player's positioning skill rating from 1 to 10." },
+          'Decision Making': { type: Type.NUMBER, description: "Player's decision making skill rating from 1 to 10." },
+          'Team Play': { type: Type.NUMBER, description: "Player's team play/synergy skill rating from 1 to 10." }
+        },
+        required: ["Aim", "Positioning", "Decision Making", "Team Play"]
       }
     },
-    required: ["strengths", "improvements", "tips"]
+    required: ["gameplaySummary", "strengths", "improvements", "tips", "skillRatings"]
   };
   
   const response = await ai.models.generateContent({
@@ -71,7 +85,7 @@ export const analyzeGameplay = async (frames: string[], gameName: string): Promi
     contents: {
       parts: [
         ...imageParts,
-        { text: 'Analyze this gameplay. Provide feedback based on your persona.' }
+        { text: 'Analyze this gameplay. Provide a brief summary of the action, qualitative feedback, and a quantitative skill breakdown. Rate the player from 1 (Needs Improvement) to 10 (Excellent) on the required core skills based on your persona.' }
       ]
     },
     config: {
@@ -84,7 +98,7 @@ export const analyzeGameplay = async (frames: string[], gameName: string): Promi
   try {
     const parsed = JSON.parse(response.text);
     // Basic validation
-    if (parsed.strengths && parsed.improvements && parsed.tips) {
+    if (parsed.gameplaySummary && parsed.strengths && parsed.improvements && parsed.tips && parsed.skillRatings) {
        return parsed as AnalysisResult;
     } else {
        throw new Error("Parsed JSON is missing required fields.");

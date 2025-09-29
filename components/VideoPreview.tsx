@@ -7,11 +7,10 @@ interface VideoPreviewProps {
 }
 
 export const VideoPreview: React.FC<VideoPreviewProps> = ({ videoSrc, onAnalyze, onCancel }) => {
-
   return (
     <div className="w-full max-w-3xl text-center animate-fade-in">
       <h2 className="text-3xl font-bold text-white mb-4">Ready to Analyze?</h2>
-      <p className="text-gray-400 mb-6">Review your video below, then click "Analyze Gameplay" to get your report.</p>
+      <p className="text-gray-400 mb-6">Review your video below. If it's longer than 5 minutes, we'll analyze the final 5 minutes.</p>
       
       <div className="rounded-lg overflow-hidden border-2 border-gray-700 shadow-lg mb-8 bg-black">
         <video 

@@ -1,5 +1,8 @@
-
-export const extractFramesFromVideo = (videoFile: File, numFrames: number): Promise<string[]> => {
+export const extractFramesFromVideo = (
+  videoFile: File, 
+  numFrames: number,
+  onProgress: (progress: number) => void
+): Promise<string[]> => {
   return new Promise((resolve, reject) => {
     const video = document.createElement('video');
     video.preload = 'metadata';
@@ -35,6 +38,7 @@ export const extractFramesFromVideo = (videoFile: File, numFrames: number): Prom
 
       const captureFrame = () => {
         if (framesExtracted >= numFrames) {
+          onProgress(1); // Ensure it completes at 100%
           URL.revokeObjectURL(objectUrl);
           video.remove();
           canvas.remove();
@@ -52,6 +56,7 @@ export const extractFramesFromVideo = (videoFile: File, numFrames: number): Prom
           frames.push(base64);
         }
         framesExtracted++;
+        onProgress(framesExtracted / numFrames);
         currentTime += interval;
         captureFrame();
       };
@@ -62,7 +67,8 @@ export const extractFramesFromVideo = (videoFile: File, numFrames: number): Prom
         canvas.remove();
         reject(new Error('Error loading video file. It may be corrupt or an unsupported format.'));
       };
-
+      
+      onProgress(0);
       captureFrame();
     };
 
