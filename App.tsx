@@ -1,9 +1,9 @@
-
 import React, { useState, useCallback } from 'react';
 import { Header } from './components/Header';
 import { FileUpload } from './components/FileUpload';
 import { Loader } from './components/Loader';
 import { AnalysisDisplay } from './components/AnalysisDisplay';
+import { VideoPreview } from './components/VideoPreview';
 import { extractFramesFromVideo } from './utils/videoHelper';
 import { identifyGame, analyzeGameplay } from './services/geminiService';
 import type { AnalysisResult } from './types';
@@ -14,8 +14,19 @@ const App: React.FC = () => {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [progressMessage, setProgressMessage] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoSrc, setVideoSrc] = useState<string>('');
 
-  const handleAnalysis = useCallback(async (videoFile: File) => {
+  const handleFileUpload = (file: File) => {
+    setError(null);
+    setVideoFile(file);
+    if (videoSrc) {
+      URL.revokeObjectURL(videoSrc);
+    }
+    setVideoSrc(URL.createObjectURL(file));
+  };
+
+  const handleAnalysis = useCallback(async (file: File) => {
     setIsLoading(true);
     setError(null);
     setAnalysis(null);
@@ -23,7 +34,7 @@ const App: React.FC = () => {
 
     try {
       setProgressMessage('Extracting frames from video...');
-      const frames = await extractFramesFromVideo(videoFile, 8);
+      const frames = await extractFramesFromVideo(file, 8);
       if (frames.length === 0) {
         throw new Error('Could not extract frames from the video. The file might be corrupted or in an unsupported format.');
       }
@@ -56,6 +67,11 @@ const App: React.FC = () => {
     setIsLoading(false);
     setError(null);
     setProgressMessage('');
+    setVideoFile(null);
+    if (videoSrc) {
+        URL.revokeObjectURL(videoSrc);
+    }
+    setVideoSrc('');
   };
 
   const renderContent = () => {
@@ -77,20 +93,20 @@ const App: React.FC = () => {
       );
     }
     if (analysis) {
-      return <AnalysisDisplay analysis={analysis} gameName={gameName} onReset={handleReset} />;
+      return <AnalysisDisplay analysis={analysis} gameName={gameName} onReset={handleReset} videoSrc={videoSrc} />;
     }
-    return <FileUpload onFileUpload={handleAnalysis} />;
+    if (videoFile) {
+      return <VideoPreview videoSrc={videoSrc} onAnalyze={() => handleAnalysis(videoFile)} onCancel={handleReset} />;
+    }
+    return <FileUpload onFileUpload={handleFileUpload} />;
   };
 
   return (
     <div className="min-h-screen bg-gray-900 flex flex-col items-center p-4 sm:p-6 lg:p-8">
       <Header />
-      <main className="w-full max-w-5xl flex-grow flex items-center justify-center">
+      <main className="w-full max-w-7xl flex-grow flex items-center justify-center">
         {renderContent()}
       </main>
-      <footer className="text-center py-4 mt-8">
-         <p className="text-gray-500 text-sm">Powered by Gemini</p>
-      </footer>
     </div>
   );
 };

@@ -1,4 +1,3 @@
-
 import React from 'react';
 import type { AnalysisResult } from '../types';
 import { SparklesIcon } from './icons/SparklesIcon';
@@ -9,6 +8,7 @@ interface AnalysisDisplayProps {
   analysis: AnalysisResult;
   gameName: string;
   onReset: () => void;
+  videoSrc: string;
 }
 
 interface AnalysisCardProps {
@@ -19,7 +19,7 @@ interface AnalysisCardProps {
 }
 
 const AnalysisCard: React.FC<AnalysisCardProps> = ({ title, items, icon, colorClass }) => (
-    <div className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 shadow-lg border border-gray-700/50">
+    <div className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 shadow-lg border border-gray-700/50 h-full">
         <div className={`flex items-center mb-4`}>
             <div className={`mr-3 p-2 rounded-full ${colorClass}`}>
                 {icon}
@@ -39,7 +39,7 @@ const AnalysisCard: React.FC<AnalysisCardProps> = ({ title, items, icon, colorCl
     </div>
 );
 
-export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({ analysis, gameName, onReset }) => {
+export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({ analysis, gameName, onReset, videoSrc }) => {
   return (
     <div className="w-full animate-fade-in">
       <div className="text-center mb-8">
@@ -47,11 +47,24 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({ analysis, game
         <p className="text-gray-400 mt-1">Here's your personalized coaching report.</p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <AnalysisCard title="Strengths" items={analysis.strengths} icon={<SparklesIcon />} colorClass="bg-green-500/20 text-green-400" />
-        <AnalysisCard title="Areas for Improvement" items={analysis.improvements} icon={<UpTrendIcon />} colorClass="bg-yellow-500/20 text-yellow-400" />
-        <AnalysisCard title="Actionable Tips" items={analysis.tips} icon={<BulbIcon />} colorClass="bg-blue-500/20 text-blue-400" />
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+        <div className="lg:col-span-2">
+             <div className="rounded-lg overflow-hidden border-2 border-gray-700 shadow-lg bg-black sticky top-8">
+                <video 
+                    src={videoSrc} 
+                    controls 
+                    className="w-full h-auto object-contain"
+                    aria-label="Your gameplay video"
+                />
+            </div>
+        </div>
+        <div className="lg:col-span-3 flex flex-col gap-6">
+            <AnalysisCard title="Strengths" items={analysis.strengths} icon={<SparklesIcon />} colorClass="bg-green-500/20 text-green-400" />
+            <AnalysisCard title="Areas for Improvement" items={analysis.improvements} icon={<UpTrendIcon />} colorClass="bg-yellow-500/20 text-yellow-400" />
+            <AnalysisCard title="Actionable Tips" items={analysis.tips} icon={<BulbIcon />} colorClass="bg-blue-500/20 text-blue-400" />
+        </div>
       </div>
+
 
       <div className="text-center mt-12">
         <button
