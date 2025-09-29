@@ -40,25 +40,29 @@ const AnalysisCard: React.FC<AnalysisCardProps> = ({ title, items, icon, colorCl
 );
 
 export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({ analysis, gameName, onReset, videoSrc }) => {
+  const hasVideo = !!videoSrc;
+  
   return (
     <div className="w-full animate-fade-in">
       <div className="text-center mb-8">
         <h2 className="text-3xl font-bold text-white">Your Analysis for <span className="text-indigo-400">{gameName}</span></h2>
-        <p className="text-gray-400 mt-1">Here's your personalized coaching report.</p>
+        <p className="text-gray-400 mt-1">{hasVideo ? "Here's your personalized coaching report." : "Viewing a past analysis from your history."}</p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
-        <div className="lg:col-span-2">
-             <div className="rounded-lg overflow-hidden border-2 border-gray-700 shadow-lg bg-black sticky top-8">
-                <video 
-                    src={videoSrc} 
-                    controls 
-                    className="w-full h-auto object-contain"
-                    aria-label="Your gameplay video"
-                />
-            </div>
-        </div>
-        <div className="lg:col-span-3 flex flex-col gap-6">
+      <div className={hasVideo ? "grid grid-cols-1 lg:grid-cols-5 gap-8" : ""}>
+        {hasVideo && (
+          <div className="lg:col-span-2">
+               <div className="rounded-lg overflow-hidden border-2 border-gray-700 shadow-lg bg-black sticky top-8">
+                  <video 
+                      src={videoSrc} 
+                      controls 
+                      className="w-full h-auto object-contain"
+                      aria-label="Your gameplay video"
+                  />
+              </div>
+          </div>
+        )}
+        <div className={hasVideo ? "lg:col-span-3 flex flex-col gap-6" : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto"}>
             <AnalysisCard title="Strengths" items={analysis.strengths} icon={<SparklesIcon />} colorClass="bg-green-500/20 text-green-400" />
             <AnalysisCard title="Areas for Improvement" items={analysis.improvements} icon={<UpTrendIcon />} colorClass="bg-yellow-500/20 text-yellow-400" />
             <AnalysisCard title="Actionable Tips" items={analysis.tips} icon={<BulbIcon />} colorClass="bg-blue-500/20 text-blue-400" />

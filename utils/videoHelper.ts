@@ -18,14 +18,19 @@ export const extractFramesFromVideo = (videoFile: File, numFrames: number): Prom
     video.onloadedmetadata = () => {
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
+      
       const duration = video.duration;
       if (duration === 0) {
          URL.revokeObjectURL(objectUrl);
          return reject(new Error("Video has no duration. It might be an invalid file."));
       }
       
-      const interval = duration / numFrames;
-      let currentTime = interval / 2; // Start from middle of first segment
+      const MAX_DURATION = 300; // 5 minutes in seconds
+      const startTime = duration > MAX_DURATION ? duration - MAX_DURATION : 0;
+      const effectiveDuration = duration - startTime;
+      
+      const interval = effectiveDuration / numFrames;
+      let currentTime = startTime + interval / 2; // Start from middle of first segment of the relevant part
       let framesExtracted = 0;
 
       const captureFrame = () => {

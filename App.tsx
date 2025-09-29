@@ -1,12 +1,13 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { Header } from './components/Header';
 import { FileUpload } from './components/FileUpload';
 import { Loader } from './components/Loader';
 import { AnalysisDisplay } from './components/AnalysisDisplay';
 import { VideoPreview } from './components/VideoPreview';
+import { HistoryModal } from './components/HistoryModal';
 import { extractFramesFromVideo } from './utils/videoHelper';
 import { identifyGame, analyzeGameplay } from './services/geminiService';
-import type { AnalysisResult } from './types';
+import type { AnalysisResult, AnalysisHistoryItem } from './types';
 
 const App: React.FC = () => {
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
@@ -16,6 +17,32 @@ const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoSrc, setVideoSrc] = useState<string>('');
+  const [history, setHistory] = useState<AnalysisHistoryItem[]>([]);
+  const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    try {
+      const storedHistory = localStorage.getItem('psMentorHistory');
+      if (storedHistory) {
+        setHistory(JSON.parse(storedHistory));
+      }
+    } catch (e) {
+      console.error("Failed to load history from localStorage", e);
+      setHistory([]);
+    }
+  }, []);
+
+  const saveToHistory = (newAnalysis: AnalysisResult, newGameName: string) => {
+    const newHistoryItem: AnalysisHistoryItem = {
+      ...newAnalysis,
+      id: crypto.randomUUID(),
+      gameName: newGameName,
+      date: new Date().toISOString(),
+    };
+    const updatedHistory = [newHistoryItem, ...history];
+    setHistory(updatedHistory);
+    localStorage.setItem('psMentorHistory', JSON.stringify(updatedHistory));
+  };
 
   const handleFileUpload = (file: File) => {
     setError(null);
@@ -40,16 +67,16 @@ const App: React.FC = () => {
       }
 
       setProgressMessage('Identifying your game...');
-      const identifiedGame = await identifyGame(frames[1]); // Use second frame for identification
+      let identifiedGame = await identifyGame(frames[1]);
       if (identifiedGame.toLowerCase() === 'unknown') {
-        setGameName('Unknown Game');
-      } else {
-        setGameName(identifiedGame);
+        identifiedGame = 'Unknown Game';
       }
+      setGameName(identifiedGame);
       
       setProgressMessage(`Analyzing ${identifiedGame} gameplay...`);
       const analysisResult = await analyzeGameplay(frames, identifiedGame);
       setAnalysis(analysisResult);
+      saveToHistory(analysisResult, identifiedGame);
 
     } catch (e: unknown) {
       console.error(e);
@@ -59,7 +86,7 @@ const App: React.FC = () => {
       setIsLoading(false);
       setProgressMessage('');
     }
-  }, []);
+  }, [history]);
   
   const handleReset = () => {
     setAnalysis(null);
@@ -72,6 +99,24 @@ const App: React.FC = () => {
         URL.revokeObjectURL(videoSrc);
     }
     setVideoSrc('');
+  };
+  
+  const handleViewHistoryItem = (item: AnalysisHistoryItem) => {
+    setAnalysis({
+      strengths: item.strengths,
+      improvements: item.improvements,
+      tips: item.tips,
+    });
+    setGameName(item.gameName);
+    setVideoSrc(''); // No video for historical items
+    setVideoFile(null);
+    setIsHistoryOpen(false);
+  };
+
+  const handleClearHistory = () => {
+    setHistory([]);
+    localStorage.removeItem('psMentorHistory');
+    setIsHistoryOpen(false);
   };
 
   const renderContent = () => {
@@ -103,10 +148,17 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-900 flex flex-col items-center p-4 sm:p-6 lg:p-8">
-      <Header />
+      <Header onHistoryClick={() => setIsHistoryOpen(true)} />
       <main className="w-full max-w-7xl flex-grow flex items-center justify-center">
         {renderContent()}
       </main>
+      <HistoryModal 
+        isOpen={isHistoryOpen}
+        onClose={() => setIsHistoryOpen(false)}
+        history={history}
+        onView={handleViewHistoryItem}
+        onClear={handleClearHistory}
+      />
     </div>
   );
 };
